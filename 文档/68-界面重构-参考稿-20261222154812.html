@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSH Go Watch · 68 界面重构参考稿</title>
+<style>
+:root{
+  --bg:#0e1015; --panel:#151922; --panel2:#1b202b; --line:#262c3a; --line2:#323a4c;
+  --text:#e6e9f0; --muted:#b6bbc5; --faint:#9a9ea9; --ghost:#656971;
+  --accent:#97b1f0; --accent-ink:#121c34; --accent-bg:#2e3c5f; --on-accent-bg:#d8e1f6;
+  --bubble:#293144; --danger:#e69089; --danger-bg:#542c29; --dusk:#beaede;
+  --ok:#8fd3a8;
+  --ntop:#1d222c; --nbot:#1b1c23; --card:#2d323c; --card2:#272c36; --rule:#343841;
+  --code:#14171e; --codeh:#1a1e26; --codeb:#2f333a;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -100px,#1a2030 0%,var(--bg) 60%);color:var(--text);
+  font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;line-height:1.6;font-size:15px}
+.wrap{max-width:1460px;margin:0 auto;padding:36px 28px 90px}
+a{color:var(--accent)}
+.hero{border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:26px}
+.kicker{font-size:12px;letter-spacing:.14em;color:var(--accent);text-transform:uppercase;font-weight:600}
+h1{font-size:34px;margin:6px 0 8px;font-weight:700;letter-spacing:.01em}
+.hero p{margin:4px 0;color:var(--muted);max-width:900px}
+.hero .meta{color:var(--faint);font-size:13px;margin-top:10px}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.toc a{font-size:13px;text-decoration:none;border:1px solid var(--line2);border-radius:999px;padding:4px 12px;color:var(--muted)}
+.toc a:hover{border-color:var(--accent);color:var(--accent)}
+
+h2{font-size:23px;margin:56px 0 6px;padding-top:8px;border-top:1px solid var(--line);font-weight:700}
+h2 .no{color:var(--accent);font-family:var(--mono);font-size:15px;margin-right:10px;font-weight:600}
+.lead{color:var(--muted);margin:0 0 18px;max-width:1000px}
+h3{font-size:17px;margin:34px 0 4px;font-weight:650}
+.h3sub{color:var(--faint);font-size:13.5px;margin:0 0 14px}
+
+/* ---------- 总览卡片 ---------- */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card .n{font-family:var(--mono);color:var(--accent);font-size:12px;letter-spacing:.08em}
+.card h4{margin:4px 0 6px;font-size:16px}
+.card p{margin:0;color:var(--muted);font-size:13.5px}
+
+/* ---------- 对比区 ---------- */
+.cmp{display:grid;grid-template-columns:340px 340px minmax(260px,1fr);gap:26px;align-items:start;margin:18px 0 10px}
+.cmp.narrow{grid-template-columns:340px 340px}
+.cap{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;color:var(--faint)}
+.cap b{font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--muted)}
+.cap.now b{color:var(--faint)}
+.cap.new b{color:var(--accent);border-color:var(--accent)}
+.notes{padding-top:30px}
+.notes ul{margin:0;padding-left:18px;color:var(--muted);font-size:13.5px}
+.notes li{margin-bottom:7px}
+.notes li b{color:var(--text);font-weight:600}
+.tag{display:inline-block;font-size:11.5px;font-family:var(--mono);background:#1d2434;border:1px solid #2c3852;color:var(--accent);border-radius:6px;padding:0 6px;margin:0 2px}
+
+/* ---------- 手表框 ---------- */
+.watch{--u:1.46px;position:relative;width:340px;height:340px;border-radius:50%;overflow:hidden;flex:none;
+  background:linear-gradient(180deg,var(--ntop) 0%,var(--nbot) 100%);
+  box-shadow:0 0 0 5px #080a0f,0 0 0 6px #2b3345,0 22px 44px rgba(0,0,0,.55)}
+.watch.sq{border-radius:46px}
+.scr{position:absolute;inset:0;padding:calc(34*var(--u)) calc(36*var(--u)) calc(33*var(--u));display:flex;flex-direction:column;overflow:hidden}
+.wtop{display:flex;align-items:flex-start;flex:none}
+.icb{width:calc(20*var(--u));height:calc(20*var(--u));display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none}
+.icb svg{width:calc(15*var(--u));height:calc(15*var(--u))}
+.wt{flex:1;min-width:0;text-align:center}
+.wt .t{font-size:calc(14*var(--u));font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wt .s{font-size:calc(10.5*var(--u));color:var(--faint);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wtr{display:flex;align-items:flex-start;gap:calc(2*var(--u));flex:none}
+.dot{display:inline-block;width:calc(6*var(--u));height:calc(6*var(--u));border-radius:50%;background:var(--ok);vertical-align:middle;margin-right:calc(3*var(--u))}
+
+/* 列表卡片（WearTile 现有样式） */
+.list{flex:1;display:flex;flex-direction:column;gap:calc(4*var(--u));margin-top:calc(4*var(--u));min-height:0}
+.tile{display:flex;align-items:center;gap:calc(6*var(--u));background:var(--card);border:1px solid var(--rule);border-radius:calc(18*var(--u));padding:calc(6*var(--u)) calc(10*var(--u))}
+.tile .ti{width:calc(14*var(--u));height:calc(14*var(--u));color:var(--faint);flex:none}
+.tile .tx{flex:1;min-width:0}
+.tile .tt{font-size:calc(11.5*var(--u));font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .ts{font-size:calc(9*var(--u));color:var(--faint);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .tr{font-size:calc(10*var(--u));color:var(--faint);flex:none}
+.tile .cv{width:calc(14*var(--u));height:calc(14*var(--u));color:var(--ghost);flex:none}
+
+/* 改后：状态条 + 徽标 */
+.tile2{position:relative;display:flex;align-items:center;gap:calc(7*var(--u));background:var(--card);border:1px solid var(--rule);border-radius:calc(18*var(--u));padding:calc(6*var(--u)) calc(10*var(--u)) calc(6*var(--u)) calc(13*var(--u));overflow:hidden}
+.tile2::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:calc(3*var(--u));border-radius:0 3px 3px 0;background:transparent}
+.tile2.run::before{background:var(--accent)}
+.tile2.warn::before{background:var(--danger)}
+.tile2.pin::before{background:var(--ghost)}
+.tile2 .tx{flex:1;min-width:0}
+.tile2 .tt{font-size:calc(11.5*var(--u));font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile2 .ts{font-size:calc(9*var(--u));color:var(--faint);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{flex:none;font-size:calc(8*var(--u));line-height:1;padding:calc(3*var(--u)) calc(5*var(--u));border-radius:999px;white-space:nowrap}
+.badge.acc{color:var(--accent);background:rgba(151,177,240,.14);border:1px solid rgba(151,177,240,.42)}
+.badge.dan{color:var(--danger);background:rgba(230,144,137,.14);border:1px solid rgba(230,144,137,.45)}
+.pill{display:flex;align-items:center;justify-content:center;gap:calc(4*var(--u));height:calc(30*var(--u));border-radius:999px;font-size:calc(11*var(--u));font-weight:600;flex:none;margin-top:calc(4*var(--u))}
+.pill.acc{background:var(--accent);color:var(--accent-ink)}
+.pill.ghost{background:var(--card);border:1px solid var(--rule);color:var(--faint);font-weight:400;justify-content:flex-start;padding:0 calc(10*var(--u))}
+.pill.ghost .icb{width:calc(14*var(--u));height:calc(14*var(--u))}
+.pill.dan{background:transparent;border:1px solid rgba(230,144,137,.55);color:var(--danger)}
+.pill svg{width:calc(13*var(--u));height:calc(13*var(--u))}
+.row2{display:flex;gap:calc(5*var(--u))}
+.row2 .pill{flex:1;margin-top:calc(6*var(--u))}
+
+/* 聊天 */
+.chat{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:calc(5*var(--u));margin-top:calc(3*var(--u));min-height:0}
+.msg{display:flex;flex-direction:column}
+.msg.me{align-items:flex-end}
+.who{font-size:calc(8*var(--u));color:var(--ghost);line-height:1.15;margin-bottom:0}
+.bub{width:100%;border-radius:calc(12*var(--u));padding:calc(3*var(--u)) calc(8*var(--u));font-size:calc(10*var(--u));line-height:1.38}
+.bub.ai{background:var(--card);border:1px solid rgba(52,56,65,.6)}
+.bub.me{background:var(--bubble);color:var(--text)}
+.reason{display:flex;align-items:center;gap:calc(3*var(--u));width:100%;background:rgba(52,57,68,.5);border:1px solid rgba(52,56,65,.6);border-radius:calc(10*var(--u));padding:calc(2*var(--u)) calc(7*var(--u));font-size:calc(8.5*var(--u));color:var(--faint);margin-bottom:calc(2*var(--u))}
+.reason svg{width:calc(10*var(--u));height:calc(10*var(--u))}
+.reason .grow{flex:1;font-size:calc(8*var(--u));color:var(--ghost)}
+.copy{display:inline-flex;align-items:center;gap:calc(3*var(--u));font-size:calc(8*var(--u));color:var(--faint);margin-top:0}
+.copy svg{width:calc(10*var(--u));height:calc(10*var(--u))}
+.fab{position:absolute;right:calc(40*var(--u));bottom:calc(44*var(--u));width:calc(24*var(--u));height:calc(24*var(--u));border-radius:50%;background:var(--accent-bg);color:var(--on-accent-bg);display:flex;align-items:center;justify-content:center}
+.fab svg{width:calc(14*var(--u));height:calc(14*var(--u))}
+
+/* 上下文环 */
+.ring{--p:42;width:calc(12*var(--u));height:calc(12*var(--u));border-radius:50%;display:inline-block;position:relative;flex:none;
+  background:conic-gradient(var(--accent) calc(var(--p)*1%), rgba(230,233,240,.14) 0)}
+.ring::after{content:"";position:absolute;inset:calc(2*var(--u));border-radius:50%;background:var(--ntop)}
+.ringwrap{display:inline-flex;align-items:center;gap:calc(3*var(--u));font-size:calc(9.5*var(--u));color:var(--faint);flex:none;margin-left:calc(2*var(--u))}
+
+/* 运行中条 */
+.runbar{display:flex;align-items:center;gap:calc(5*var(--u));margin-top:calc(4*var(--u));background:rgba(151,177,240,.10);border:1px solid rgba(151,177,240,.32);border-radius:999px;padding:calc(3*var(--u)) calc(9*var(--u));font-size:calc(9*var(--u));color:var(--accent);flex:none}
+.runbar .grow{flex:1}
+.runbar .stopbtn{font-size:calc(8.5*var(--u));font-weight:600;color:var(--danger);border:1px solid rgba(230,144,137,.55);border-radius:999px;padding:calc(2*var(--u)) calc(7*var(--u))}
+.pulse{width:calc(6*var(--u));height:calc(6*var(--u));border-radius:50%;background:var(--accent);display:inline-block}
+
+/* 弹层（动作面板） */
+.sheet{position:absolute;left:0;right:0;top:56px;bottom:0;border-radius:30px 30px 0 0;padding:calc(10*var(--u)) calc(36*var(--u)) 0;
+  background:linear-gradient(180deg,#2a303d 0%,#20242f 100%);border-top:1px solid #3a4152;display:flex;flex-direction:column;overflow:hidden}
+.grab{width:calc(34*var(--u));height:calc(4*var(--u));border-radius:99px;background:rgba(230,233,240,.22);margin:0 auto calc(6*var(--u))}
+.st{font-size:calc(12*var(--u));font-weight:600;text-align:center;line-height:1.3}
+.ss{font-size:calc(9*var(--u));color:var(--faint);text-align:center;margin-bottom:calc(4*var(--u));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gh{font-size:calc(8.5*var(--u));color:var(--faint);letter-spacing:.08em;margin:calc(5*var(--u)) 0 calc(2*var(--u)) calc(4*var(--u));flex:none}
+.gi{display:flex;align-items:center;gap:calc(6*var(--u));background:var(--card);border:1px solid var(--rule);border-radius:calc(14*var(--u));padding:calc(4*var(--u)) calc(8*var(--u));margin-bottom:calc(3*var(--u));font-size:calc(10*var(--u));flex:none}
+.gi svg{width:calc(13*var(--u));height:calc(13*var(--u));color:var(--faint);flex:none}
+.gi .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gi .val{font-size:calc(8*var(--u));color:var(--faint);max-width:46%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gi.dan{color:var(--danger)}
+.gi.dan svg{color:var(--danger)}
+.sheet .fade{position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(180deg,rgba(32,36,47,0),#20242f 85%)}
+
+/* 输入页 */
+.editor{flex:1;background:var(--card);border:1px solid var(--rule);border-radius:calc(14*var(--u));padding:calc(5*var(--u)) calc(8*var(--u));font-size:calc(11*var(--u));line-height:1.4;min-height:0;overflow:hidden}
+.editor .hint{color:var(--ghost)}
+.caret{display:inline-block;width:1.5px;height:1.1em;background:var(--accent);vertical-align:-2px;margin-left:1px}
+.seg{display:flex;background:var(--card);border:1px solid var(--rule);border-radius:999px;padding:calc(2*var(--u));margin-top:calc(5*var(--u));flex:none}
+.seg span{flex:1;text-align:center;font-size:calc(9*var(--u));color:var(--faint);padding:calc(3*var(--u)) 0;border-radius:999px;white-space:nowrap}
+.seg span.on{background:var(--accent-bg);color:var(--on-accent-bg);font-weight:600}
+.chips{display:flex;gap:calc(3*var(--u));flex-wrap:wrap;margin-top:calc(4*var(--u))}
+.chip{font-size:calc(8.5*var(--u));background:#1d2434;border:1px solid #2c3852;border-radius:999px;padding:calc(1*var(--u)) calc(6*var(--u));color:var(--on-accent-bg);white-space:nowrap}
+.chips-now{display:flex;gap:calc(3*var(--u));margin-top:calc(4*var(--u));flex:none}
+.mchip{font-size:calc(8.5*var(--u));padding:calc(2*var(--u)) calc(6*var(--u));border-radius:999px;border:1px solid var(--rule);color:var(--faint);white-space:nowrap}
+.mchip.on{background:rgba(151,177,240,.22);border-color:var(--accent);color:var(--accent)}
+.iconrow{display:flex;align-items:center;gap:calc(2*var(--u));margin-top:calc(4*var(--u));flex:none}
+.iconrow .icb{width:calc(26*var(--u));height:calc(26*var(--u))}
+.iconrow .sp{flex:1}
+.btn-send{background:var(--accent);color:var(--accent-ink);font-size:calc(10*var(--u));font-weight:600;border-radius:calc(999*var(--u));padding:calc(4*var(--u)) calc(12*var(--u));white-space:nowrap}
+.btn-round{width:calc(30*var(--u));height:calc(30*var(--u));border-radius:50%;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;flex:none}
+.btn-round svg{width:calc(15*var(--u));height:calc(15*var(--u))}
+.btn-round.ghost{background:var(--card);border:1px solid var(--rule);color:var(--muted)}
+.ptitle{font-size:calc(12*var(--u));font-weight:600;flex:1;text-align:left}
+.footrow{display:flex;align-items:center;gap:calc(4*var(--u));margin-top:calc(5*var(--u));flex:none}
+
+/* 模型页 */
+.mgroup{font-size:calc(9*var(--u));color:var(--faint);letter-spacing:.06em;margin:calc(4*var(--u)) 0 calc(2*var(--u)) calc(4*var(--u));display:flex;align-items:center;gap:calc(5*var(--u));flex:none}
+.mgroup::after{content:"";flex:1;height:1px;background:var(--rule)}
+.mtile{display:flex;align-items:center;gap:calc(6*var(--u));background:var(--card);border:1px solid var(--rule);border-radius:calc(18*var(--u));padding:calc(5*var(--u)) calc(10*var(--u));margin-bottom:calc(4*var(--u));flex:none}
+.mtile .tx{flex:1;min-width:0}
+.mtile .tt{font-size:calc(11.5*var(--u));font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtile .ts{font-size:calc(9*var(--u));color:var(--faint)}
+.mtile svg{width:calc(14*var(--u));height:calc(14*var(--u));color:var(--ghost);flex:none}
+.mtile.on{background:var(--accent-bg);border-color:var(--accent)}
+.mtile.on .tt{color:var(--on-accent-bg);font-weight:600}
+.mtile.on .ts{color:rgba(216,225,246,.72)}
+.mtile.on svg{color:var(--accent)}
+.mtile .cur{font-size:calc(9*var(--u));color:var(--accent);font-weight:600;flex:none}
+
+/* 设置 */
+.hostcard{display:flex;align-items:center;gap:calc(8*var(--u));background:linear-gradient(180deg,#333b4b,#2b323f);border:1px solid #3d4659;border-radius:calc(20*var(--u));padding:calc(8*var(--u)) calc(10*var(--u));flex:none}
+.hostcard .hico{width:calc(30*var(--u));height:calc(30*var(--u));border-radius:50%;background:var(--accent-bg);color:var(--on-accent-bg);display:flex;align-items:center;justify-content:center;flex:none}
+.hostcard .hico svg{width:calc(16*var(--u));height:calc(16*var(--u))}
+.hostcard .tt{font-size:calc(12.5*var(--u));font-weight:600;line-height:1.3}
+.hostcard .ts{font-size:calc(9*var(--u));color:var(--faint)}
+.hostcard .grow{flex:1;min-width:0}
+.hostcard svg.cv{width:calc(15*var(--u));height:calc(15*var(--u));color:var(--ghost)}
+.sgroup{font-size:calc(9*var(--u));color:var(--faint);letter-spacing:.1em;margin:calc(6*var(--u)) 0 calc(3*var(--u)) calc(6*var(--u));flex:none}
+.stile{display:flex;align-items:center;gap:calc(6*var(--u));background:var(--card);border:1px solid var(--rule);border-radius:calc(16*var(--u));padding:calc(5*var(--u)) calc(9*var(--u));margin-bottom:calc(4*var(--u));flex:none}
+.stile svg.si{width:calc(14*var(--u));height:calc(14*var(--u));color:var(--faint);flex:none}
+.stile .tt{flex:1;min-width:0;font-size:calc(11*var(--u));font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stile .tv{font-size:calc(9.5*var(--u));color:var(--faint);flex:none}
+.stile svg.cv{width:calc(13*var(--u));height:calc(13*var(--u));color:var(--ghost);flex:none}
+.stile.acc .tv{color:var(--accent)}
+.scrollarea{flex:1;overflow:hidden;margin-top:calc(4*var(--u));-webkit-mask-image:linear-gradient(180deg,#000 80%,transparent 100%);mask-image:linear-gradient(180deg,#000 80%,transparent 100%)}
+
+/* ---------- 规范 ---------- */
+.swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.sw{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.sw .c{height:56px}
+.sw .l{padding:8px 10px;font-size:12.5px}
+.sw .l b{display:block;font-weight:600}
+.sw .l span{color:var(--faint);font-family:var(--mono);font-size:11.5px}
+table.spec{border-collapse:collapse;width:100%;max-width:1000px;margin:12px 0;font-size:13.5px}
+table.spec th,table.spec td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+table.spec th{background:var(--panel2);color:var(--muted);font-weight:600}
+table.spec td code{font-family:var(--mono);font-size:12.5px;color:var(--accent)}
+
+/* ---------- 导航结构 ---------- */
+.tree{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:14px 0}
+.tbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.tbox h4{margin:0 0 10px;font-size:14px;color:var(--faint);font-weight:600;letter-spacing:.06em}
+.tbox pre{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.75;color:var(--muted);white-space:pre-wrap}
+.tbox.new{border-color:#33466e;background:linear-gradient(180deg,#182134,#141a27)}
+.tbox.new pre{color:#c9d4ea}
+.tbox.new .hl{color:var(--accent)}
+
+/* ---------- 确认 ---------- */
+.q{display:grid;gap:12px;margin-top:14px}
+.qi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+.qi h4{margin:0 0 4px;font-size:15px}
+.qi p{margin:0;color:var(--muted);font-size:13.5px}
+.qi .opt{margin-top:8px;font-size:13px;color:var(--faint)}
+.qi .opt b{color:var(--accent);font-weight:600}
+.foot{margin-top:60px;padding-top:16px;border-top:1px solid var(--line);color:var(--faint);font-size:13px}
+.note{background:#141a26;border:1px solid #263450;border-left:3px solid var(--accent);border-radius:0 10px 10px 0;padding:12px 16px;color:var(--muted);font-size:13.5px;margin:14px 0;max-width:1000px}
+@media(max-width:1120px){.cmp{grid-template-columns:340px 340px}.notes{grid-column:1/-1;padding-top:0}.tree{grid-template-columns:1fr}}
+@media(max-width:760px){.cmp{grid-template-columns:340px}.watch{transform:scale(.92);transform-origin:top left}}
+.sqgrid{display:grid;grid-template-columns:repeat(3,340px);gap:22px 26px;margin:16px 0 8px}
+.scr.sq{padding:calc(16*var(--u)) calc(13*var(--u)) calc(14*var(--u))}
+.watch.sq .wt{text-align:left}
+</style>
+</head>
+<body>
+
+<!-- SVG 图标库（线性，和 Material 线性图标同风格） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="19" r="1.7" fill="currentColor"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4M12 17h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-think" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5.9 1.2.9 2V16h5.4v-.2c0-.8.3-1.5.9-2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-kb" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 10h.01M11 10h.01M15 10h.01M7.5 14h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-model" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.4-3.2 7.6-8 9-4.8-1.4-8-4.6-8-9V6l8-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M12 18h8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="9.5" r="1.6" fill="currentColor"/><path d="M21 16l-5-5-8 8" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-vib" viewBox="0 0 24 24"><rect x="8" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 8v8M20 8v8M2 10v4M22 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 7h12M12 3l4 4-4 4M20 17H8M12 13l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.5h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 18h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 19a2 2 0 0 1 2-2h13" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9.5a14 14 0 0 1 19 0M6 13a9 9 0 0 1 12 0M9.5 16.5a4 4 0 0 1 5 0M12 20h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="14" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14 14h3v3h-3zM20 14v3M14 20h7" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.7 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1" fill="currentColor"/><circle cx="15" cy="8" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker">DSH Go Watch · 待办 68 · HTML 参考稿</div>
+  <h1>界面重构参考稿（仅预览，未改代码）</h1>
+  <p>方向按 2026-12-16 已确认的：<b>页面结构与导航重排 + 视觉重设计，保留雾蓝玻璃主题</b>，不做组件化大改。下面每一页都是「现状 / 改后」并排，圆屏 466×466（233dp）按 1.46 倍放大模拟，配色直接取自 <span class="tag">theme/palette.dart</span> 深色雾蓝。</p>
+  <div class="meta">生成时间：2026-12-22 15:48 · 文件：<span class="tag">68-界面重构-参考稿-20261222154812.html</span> · 你确认后我再动 Flutter 代码（V29）</div>
+  <div class="toc">
+    <a href="#s1">1 改什么</a><a href="#s2">2 会话列表</a><a href="#s3">3 会话页</a><a href="#s4">4 操作面板</a><a href="#s5">5 输入页</a>
+    <a href="#s6">6 模型页</a><a href="#s7">7 设置首页</a><a href="#s8">8 外观 / 震动</a><a href="#s9">9 导航结构</a><a href="#s10">10 视觉规范</a><a href="#s11">11 待你确认</a><a href="#s12">12 方表预览</a>
+  </div>
+</header>
+
+<!-- ============================================================ 1 -->
+<h2 id="s1"><span class="no">01</span>改什么：5 件事</h2>
+<p class="lead">所有现有功能入口都保留，只换位置、层级和样式。左列「现状」严格按 V28 代码还原。</p>
+<div class="cards">
+  <div class="card"><div class="n">01 / 导航</div><h4>顶栏瘦身，主操作沉到底部</h4><p>会话页顶栏现在挤着「键盘 + 更多」两个图标，其余 9 项藏在右上纯文字弹窗里。改为：顶栏只留「返回 + ⋮」，发消息变成页面底部胶囊「说点什么…」，运行中变「插话 / 中断」两个胶囊。</p></div>
+  <div class="card"><div class="n">02 / 导航</div><h4>「更多」→ 圆屏操作面板</h4><p>9 个纯文字菜单项改成底部弹层：分组（本会话 / 模型与权限 / 控制）、带图标、带当前值（模型名、权限档），危险项用砖玫红。</p></div>
+  <div class="card"><div class="n">03 / 信息</div><h4>副标题信息重排</h4><p>会话页副标题现在一行塞 5 段（置顶 · 运行中 · 模型 · 上下文 42% · 权限 workspace-write）经常被截断。改为：副标题只放「状态 · 模型」，上下文百分比做成右侧小环，权限移到操作面板里带当前值。</p></div>
+  <div class="card"><div class="n">04 / 设置</div><h4>设置首页分组 + 外观拆两页</h4><p>10 个入口平铺 + 外观页 17 个开关。改为：顶部「当前主机」大卡 + 4 组（连接 / 界面 / 数据 / 其他）；震动反馈独立成页，外观页回到 9 项。</p></div>
+  <div class="card"><div class="n">05 / 视觉</div><h4>卡片细节与状态条</h4><p>列表卡片左侧加 3px 状态条（运行中=强调色、待批=砖玫红、置顶=灰），状态用右侧小徽标代替纯文字；选中项用强调色底 + 描边；分组标题带细分隔线；强调色仍 ≤5%。</p></div>
+</div>
+
+<!-- ============================================================ 2 -->
+<h2 id="s2"><span class="no">02</span>会话列表</h2>
+<p class="lead">首页。改后：「+ 新建会话」从顶栏挪到底部胶囊（拇指可达）；每张会话卡有左侧状态条 + 右侧徽标；连接状态用绿点。</p>
+
+<div class="cmp">
+  <div>
+    <div class="cap now"><b>现状</b>V28</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop">
+        <span class="icb"><svg><use href="#i-back"/></svg></span>
+        <div class="wt"><div class="t">我的电脑</div><div class="s">已连接 · relay</div></div>
+        <div class="wtr"><span class="icb"><svg><use href="#i-plus"/></svg></span><span class="icb"><svg><use href="#i-more"/></svg></span></div>
+      </div>
+      <div class="list">
+        <div class="tile"><svg class="ti"><use href="#i-chat"/></svg><div class="tx"><div class="tt">模型不刷新</div><div class="ts">2 分钟前</div></div><svg class="cv"><use href="#i-chev"/></svg></div>
+        <div class="tile"><svg class="ti"><use href="#i-pin"/></svg><div class="tx"><div class="tt">手表端 UI 重构方案</div><div class="ts">1 小时前 · 置顶</div></div><svg class="cv"><use href="#i-chev"/></svg></div>
+        <div class="tile"><svg class="ti"><use href="#i-chat"/></svg><div class="tx"><div class="tt">翻译失败排查</div><div class="ts">3 小时前 · 运行中</div></div><span class="tr">1 待批</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div>
+    <div class="cap new"><b>改后</b>方案</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop">
+        <span class="icb"><svg><use href="#i-back"/></svg></span>
+        <div class="wt"><div class="t">我的电脑</div><div class="s"><span class="dot"></span>已连接 · relay</div></div>
+        <div class="wtr"><span class="icb"><svg><use href="#i-more"/></svg></span></div>
+      </div>
+      <div class="list">
+        <div class="tile2 run"><div class="tx"><div class="tt">模型不刷新</div><div class="ts">2 分钟前</div></div><span class="badge acc">运行中</span></div>
+        <div class="tile2 pin"><div class="tx"><div class="tt">手表端 UI 重构方案</div><div class="ts">1 小时前 · 置顶</div></div></div>
+        <div class="tile2 warn"><div class="tx"><div class="tt">翻译失败排查</div><div class="ts">3 小时前</div></div><span class="badge dan">1 待批</span></div>
+      </div>
+      <div class="pill acc"><svg><use href="#i-plus"/></svg>新建会话</div>
+    </div></div>
+  </div>
+
+  <div class="notes">
+    <ul>
+      <li><b>顶栏</b>：只留返回 + 标题 + ⋮（⋮ 里是 刷新列表 / 设置 / 已归档，与现状一致）。「+」不再放顶栏。</li>
+      <li><b>底部胶囊</b>：新建会话（强调色实底，高 30dp），在圆屏安全区内，拇指直接够得到。</li>
+      <li><b>状态条</b>：左 3px。运行中=强调色 <span class="tag">#97B1F0</span>；待批=砖玫红 <span class="tag">#E69089</span>；置顶=灰 <span class="tag">#656971</span>；普通无条。</li>
+      <li><b>徽标</b>：右上「运行中 / 1 待批」小圆角徽标，替代现在挤在副标题里的文字和 trailingText。</li>
+      <li><b>连接状态</b>：副标题前加 6dp 绿点；文案不变（「已连接 · relay（直连超时）」照旧）。</li>
+      <li><b>长按</b>：仍弹原来的圆屏菜单（重命名 / 置顶 / 归档），不动。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============================================================ 3 -->
+<h2 id="s3"><span class="no">03</span>会话页</h2>
+<p class="lead">改动最大的一页。顶栏只留「返回 + ⋮」；副标题只放「状态 · 模型」；上下文百分比做成右侧小环；发消息沉到底部胶囊。运行中时底部胶囊变「插话 / 中断」两枚。</p>
+
+<div class="cmp">
+  <div>
+    <div class="cap now"><b>现状</b>V28</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop">
+        <span class="icb"><svg><use href="#i-back"/></svg></span>
+        <div class="wt"><div class="t">模型不刷新</div><div class="s">空闲 · v4.1-flash · 上下文 42% · 权限 workspace-write</div></div>
+        <div class="wtr"><span class="icb"><svg><use href="#i-kb"/></svg></span><span class="icb"><svg><use href="#i-more"/></svg></span></div>
+      </div>
+      <div class="chat">
+        <div class="msg me"><div class="who">你</div><div class="bub me">模型切完，标题下还是旧模型</div></div>
+        <div class="msg"><div class="who">DSH</div>
+          <div class="reason"><svg><use href="#i-think"/></svg>思维链<span class="grow">312 字 · 点开</span><svg style="width:calc(12*var(--u));height:calc(12*var(--u))"><use href="#i-chev"/></svg></div>
+          <div class="bub ai">切换后没刷新投影，已补上。</div>
+          <div class="copy"><svg><use href="#i-copy"/></svg>复制</div>
+        </div>
+      </div>
+      <div class="fab"><svg><use href="#i-down"/></svg></div>
+    </div></div>
+  </div>
+
+  <div>
+    <div class="cap new"><b>改后</b>方案</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop">
+        <span class="icb"><svg><use href="#i-back"/></svg></span>
+        <div class="wt"><div class="t">模型不刷新</div><div class="s">空闲 · v4.1-flash</div></div>
+        <div class="wtr"><span class="ringwrap"><span class="ring"></span>42%</span><span class="icb"><svg><use href="#i-more"/></svg></span></div>
+      </div>
+      <div class="chat">
+        <div class="msg me"><div class="who">你</div><div class="bub me">模型切完，标题下还是旧模型</div></div>
+        <div class="msg">
+          <div class="who">DSH</div>
+          <div class="reason"><svg><use href="#i-think"/></svg>深度思考<span class="grow">312 字 · 点开</span><svg style="width:calc(12*var(--u));height:calc(12*var(--u))"><use href="#i-chev"/></svg></div>
+          <div class="bub ai">切换后没刷新投影，已补上。</div>
+          <div class="copy"><svg><use href="#i-copy"/></svg>复制</div>
+        </div>
+      </div>
+      <div class="pill ghost"><span class="icb"><svg><use href="#i-kb"/></svg></span>说点什么…</div>
+    </div></div>
+  </div>
+
+  <div class="notes">
+    <ul>
+      <li><b>顶栏</b>：返回 + 标题 + 上下文小环（<span class="tag">42%</span>，conic 圆环 12dp，无数据时不显示）+ ⋮。</li>
+      <li><b>副标题</b>：「空闲 / 运行中 · 模型名」。权限档不再放副标题（太挤，且它不是高频信息）——去操作面板「权限预设」里看当前值。</li>
+      <li><b>底部胶囊「说点什么…」</b>：整条可点 → 进输入页（等于现在的键盘图标）。高 30dp，圆角 999，卡片底 + 细边。</li>
+      <li><b>消息区</b>：保留「你 / DSH / 工具」小标签（与 V28 一致），只是字号/行高收紧省高度；气泡、深度思考折叠块、复制、翻译保留。</li>
+      <li><b>「思维链」改叫「深度思考」</b>：回完一条消息自动折叠成一行（「深度思考 · N 字 · 点开」），点一下可手动展开／收起；流式中默认展开（生成中…），不显示会变的字数。</li>
+      <li><b>滚动到最新</b>：不在底部时的右下角小圆钮保留；⋮ 里也还有「拉到最新」。</li>
+      <li><b>待批 / 提问卡</b>：仍钉在列表顶部（不动）。</li>
+    </ul>
+  </div>
+</div>
+
+<h3>会话页 · 运行中</h3>
+<p class="h3sub">运行中时：底部胶囊变两个：插话 / 中断（「运行中」写在副标题里，不加横条）。不用进菜单找「中断」。</p>
+<div class="cmp narrow">
+  <div>
+    <div class="cap new"><b>改后</b>运行中</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop">
+        <span class="icb"><svg><use href="#i-back"/></svg></span>
+        <div class="wt"><div class="t">模型不刷新</div><div class="s">运行中 · v4.1-flash</div></div>
+        <div class="wtr"><span class="ringwrap"><span class="ring"></span>42%</span><span class="icb"><svg><use href="#i-more"/></svg></span></div>
+      </div>
+      <div class="chat">
+        <div class="msg"><div class="who">工具</div><div class="bub ai">read_file · 完成</div></div>
+        <div class="msg">
+          <div class="who">DSH</div>
+          <div class="reason"><svg><use href="#i-think"/></svg>深度思考<span class="grow">生成中…</span><svg style="width:calc(12*var(--u));height:calc(12*var(--u))"><use href="#i-chev"/></svg></div>
+          <div class="bub ai">先看 session_page 的代码…</div>
+        </div>
+      </div>
+      <div class="row2"><div class="pill ghost" style="justify-content:center"><span class="icb"><svg><use href="#i-kb"/></svg></span>插话</div><div class="pill dan" style="margin-top:calc(6*var(--u))"><svg><use href="#i-stop"/></svg>中断</div></div>
+    </div></div>
+  </div>
+  <div class="notes">
+    <ul>
+      <li><b>运行中状态</b>：不加「正在思考」横条（省一行，副标题已写「运行中」）；中断在底部胶囊。</li>
+      <li><b>底部两胶囊</b>：左「插话」→ 进输入页并预选「插话」模式；右「中断」→ 同现在的「中断本轮」（可加确认，可选）。</li>
+      <li>现在「中断本轮」藏在 ⋮ 菜单第 8 项，运行中才出现；改后在底部直接可见。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============================================================ 4 -->
+<h2 id="s4"><span class="no">04</span>「更多」→ 圆屏操作面板</h2>
+<p class="lead">现在点 ⋮ 是右上角一个窄窄的纯文字 <span class="tag">PopupMenuButton</span>，9 项一字排开。改成底部弹层：圆角顶、可滚动、分组 + 图标 + 当前值。</p>
+
+<div class="cmp narrow">
+  <div>
+    <div class="cap new"><b>改后</b>操作面板</div>
+    <div class="watch">
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="st">会话操作</div>
+        <div class="ss">模型不刷新</div>
+        <div class="gh">本会话</div>
+        <div class="gi"><svg><use href="#i-edit"/></svg><span class="grow">重命名</span></div>
+        <div class="gi"><svg><use href="#i-pin"/></svg><span class="grow">置顶</span></div>
+        <div class="gi dan"><svg><use href="#i-archive"/></svg><span class="grow">归档</span></div>
+        <div class="gh">模型与权限</div>
+        <div class="gi"><svg><use href="#i-model"/></svg><span class="grow">模型与思考强度</span><span class="val">v4.1-flash</span></div>
+        <div class="gi"><svg><use href="#i-shield"/></svg><span class="grow">权限预设</span><span class="val">workspace-write</span></div>
+        <div class="gi"><svg><use href="#i-folder"/></svg><span class="grow">工作区文件</span></div>
+        <div class="gi"><svg><use href="#i-term"/></svg><span class="grow">一键指令</span></div>
+        <div class="gh">控制</div>
+        <div class="gi dan"><svg><use href="#i-stop"/></svg><span class="grow">中断本轮</span></div>
+        <div class="gi"><svg><use href="#i-down"/></svg><span class="grow">拉到最新</span></div>
+        <div class="fade"></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <ul>
+      <li><b>分组</b>：本会话（重命名 / 置顶 / 归档）· 模型与权限（模型与思考强度 / 权限预设 / 工作区文件 / 一键指令）· 控制（中断本轮 / 拉到最新）。</li>
+      <li><b>带当前值</b>：模型、权限两行右侧显示当前值（就是副标题里挪过来的信息）。</li>
+      <li><b>危险色</b>：归档、中断本轮用砖玫红 <span class="tag">#E69089</span>。</li>
+      <li><b>滚动</b>：圆屏一屏放不下 9 项，面板可上下滑（底部渐隐提示）；「中断本轮」仍只在运行中出现。</li>
+      <li><b>实现</b>：沿用现有 <span class="tag">showRoundMenu</span> 那套 Dialog 思路，改成可分组/带图标的底部弹层，不引第三方包。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============================================================ 5 -->
+<h2 id="s5"><span class="no">05</span>输入页</h2>
+<p class="lead">现在没有标题，投递方式 3 个胶囊靠左、下一行 3 个图标 + 「发送」实底按钮挤在一行。改后：顶部小标题 + ✕；投递方式变整行分段控件；底部两个圆图标 + 圆形发送键。</p>
+
+<div class="cmp">
+  <div>
+    <div class="cap now"><b>现状</b>V28</div>
+    <div class="watch"><div class="scr">
+      <div class="editor"><span class="hint">对 DSH 说点什么…</span></div>
+      <div class="chips-now"><span class="mchip on">立即发送</span><span class="mchip">插话</span><span class="mchip">本轮后发</span></div>
+      <div class="iconrow"><span class="icb"><svg><use href="#i-img"/></svg></span><span class="icb"><svg><use href="#i-file"/></svg></span><span class="icb"><svg><use href="#i-close"/></svg></span><span class="sp"></span><span class="btn-send">发送</span></div>
+      <div style="height:calc(12*var(--u))"></div>
+    </div></div>
+  </div>
+
+  <div>
+    <div class="cap new"><b>改后</b>方案</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop" style="align-items:center;margin-bottom:calc(4*var(--u))">
+        <span class="ptitle">发消息</span><span class="icb"><svg><use href="#i-close"/></svg></span>
+      </div>
+      <div class="editor">帮我看看 session_page 的 _openModelPage 为什么切换后不刷新<span class="caret"></span></div>
+      <div class="chips"><span class="chip">截图.png ×</span></div>
+      <div class="seg"><span class="on">立即发送</span><span>插话</span><span>本轮后</span></div>
+      <div class="footrow"><span class="btn-round ghost"><svg><use href="#i-img"/></svg></span><span class="btn-round ghost"><svg><use href="#i-file"/></svg></span><span class="sp" style="flex:1"></span><span class="btn-round"><svg><use href="#i-send"/></svg></span></div>
+    </div></div>
+  </div>
+
+  <div class="notes">
+    <ul>
+      <li><b>顶部</b>：小标题「发消息」+ 右侧 ✕（原「取消」图标从底部挪上来）。</li>
+      <li><b>投递方式</b>：3 个胶囊 → 整行分段控件（立即发送 / 插话 / 本轮后），选中段用强调色底。</li>
+      <li><b>底部</b>：左 2 个 30dp 圆形图标按钮（加图片 / 加文件），右 1 个 30dp 圆形强调色发送键（↑）。</li>
+      <li><b>附件 chips</b>：仍在输入框下方（图上示例），样式不变。</li>
+      <li>输入框本身、键盘交互、IME 处理（66 条修复）完全不动。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============================================================ 6 -->
+<h2 id="s6"><span class="no">06</span>模型页</h2>
+<p class="lead">结构不动（按 provider 分组 → 点模型 → 思考强度页）。只改视觉：选中项用强调色底 + 描边；未选中行去掉左边空心圆（减噪）；分组标题加细分隔线。</p>
+
+<div class="cmp">
+  <div>
+    <div class="cap now"><b>现状</b>V28</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop"><span class="icb"><svg><use href="#i-back"/></svg></span><div class="wt"><div class="t">模型</div><div class="s">当前 v4.1-flash · high</div></div><span style="width:calc(20*var(--u))"></span></div>
+      <div style="flex:1;margin-top:calc(4*var(--u))">
+        <div class="mgroup">DeepSeek</div>
+        <div class="mtile on"><svg><use href="#i-check"/></svg><div class="tx"><div class="tt">V4.1 Flash</div><div class="ts">3 档思考</div></div><span class="cur">当前</span></div>
+        <div class="mtile"><svg><use href="#i-chev"/></svg><div class="tx"><div class="tt">V4.1</div><div class="ts">3 档思考</div></div></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div>
+    <div class="cap new"><b>改后</b>方案</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop"><span class="icb"><svg><use href="#i-back"/></svg></span><div class="wt"><div class="t">模型</div><div class="s">当前 v4.1-flash · high</div></div><span style="width:calc(20*var(--u))"></span></div>
+      <div style="flex:1;margin-top:calc(4*var(--u))">
+        <div class="mgroup">DeepSeek</div>
+        <div class="mtile on"><svg><use href="#i-check"/></svg><div class="tx"><div class="tt">V4.1 Flash</div><div class="ts">3 档思考</div></div><span class="cur">当前</span></div>
+        <div class="mtile"><div class="tx"><div class="tt">V4.1</div><div class="ts">3 档思考</div></div><svg><use href="#i-chev"/></svg></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="notes">
+    <ul>
+      <li><b>选中项</b>：强调色容器底 <span class="tag">#2E3C5F</span> + 强调色描边 + 左侧对勾 + 右侧「当前」。</li>
+      <li><b>未选中项</b>：去掉左侧空心圆，右侧给 chevron（表示点进去还有思考强度页）。</li>
+      <li><b>分组标题</b>：文字 + 右侧一条 1px 细线。</li>
+      <li>思考强度子页（_EffortPage）同样把选中档改成强调色底，其余不变。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============================================================ 7 -->
+<h2 id="s7"><span class="no">07</span>设置首页</h2>
+<p class="lead">10 个入口平铺 → 顶部「当前主机」大卡 + 4 组（连接 / 界面 / 数据 / 其他）。每项文案不变。</p>
+
+<div class="cmp">
+  <div>
+    <div class="cap now"><b>现状</b>V28</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop"><span class="icb"><svg><use href="#i-back"/></svg></span><div class="wt"><div class="t">设置</div><div class="s">仅保留远程主机</div></div><span style="width:calc(20*var(--u))"></span></div>
+      <div class="scrollarea" style="display:flex;flex-direction:column;gap:calc(3*var(--u))">
+        <div class="tile"><div class="tx"><div class="tt">远程主机</div><div class="ts">我的电脑</div></div><span class="tr">进入</span><svg class="cv"><use href="#i-chev"/></svg></div>
+        <div class="tile"><div class="tx"><div class="tt">外观</div><div class="ts">屏幕形状 · 配色 · 字体 · 动画</div></div><span class="tr">雾蓝</span></div>
+        <div class="tile"><div class="tx"><div class="tt">翻译</div><div class="ts">本机</div></div><span class="tr">本机</span></div>
+        <div class="tile"><div class="tx"><div class="tt">连接与网络</div><div class="ts">connected · relay</div></div><span class="tr">进入</span></div>
+        <div class="tile"><div class="tx"><div class="tt">存储</div></div><span class="tr">查看</span></div>
+        <div class="tile"><div class="tx"><div class="tt">下载管理</div></div><span class="tr">查看</span></div>
+        <div class="tile"><div class="tx"><div class="tt">添加电脑</div></div><span class="tr">配对</span></div>
+        <div class="tile"><div class="tx"><div class="tt">账号</div><div class="ts">未登录</div></div><span class="tr">进入</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div>
+    <div class="cap new"><b>改后</b>方案</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop"><span class="icb"><svg><use href="#i-back"/></svg></span><div class="wt"><div class="t">设置</div><div class="s">仅保留远程主机</div></div><span style="width:calc(20*var(--u))"></span></div>
+      <div class="scrollarea">
+        <div class="hostcard"><span class="hico"><svg><use href="#i-pc"/></svg></span><div class="grow"><div class="tt">我的电脑</div><div class="ts"><span class="dot"></span>已连接 · relay</div></div><svg class="cv"><use href="#i-chev"/></svg></div>
+        <div class="sgroup">连接</div>
+        <div class="stile"><svg class="si"><use href="#i-wifi"/></svg><span class="tt">连接与网络</span><span class="tv">relay</span><svg class="cv"><use href="#i-chev"/></svg></div>
+        <div class="stile"><svg class="si"><use href="#i-qr"/></svg><span class="tt">添加电脑</span><span class="tv">配对</span><svg class="cv"><use href="#i-chev"/></svg></div>
+        <div class="sgroup">界面</div>
+        <div class="stile"><svg class="si"><use href="#i-palette"/></svg><span class="tt">外观</span><span class="tv">雾蓝</span><svg class="cv"><use href="#i-chev"/></svg></div>
+        <div class="stile"><svg class="si"><use href="#i-vib"/></svg><span class="tt">震动反馈</span><span class="tv">开 · 中</span><svg class="cv"><use href="#i-chev"/></svg></div>
+        <div class="sgroup">数据</div>
+        <div class="stile"><svg class="si"><use href="#i-db"/></svg><span class="tt">存储</span><svg class="cv"><use href="#i-chev"/></svg></div>
+        <div class="stile"><svg class="si"><use href="#i-dl"/></svg><span class="tt">下载管理</span><svg class="cv"><use href="#i-chev"/></svg></div>
+        <div class="sgroup">其他</div>
+        <div class="stile"><svg class="si"><use href="#i-swap"/></svg><span class="tt">翻译</span><span class="tv">本机</span><svg class="cv"><use href="#i-chev"/></svg></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="notes">
+    <ul>
+      <li><b>当前主机卡</b>：顶部大卡（主机图标圆底 + 主机名 + 绿点状态），点它进原「远程主机」页。</li>
+      <li><b>分组</b>：连接（连接与网络 / 添加电脑）· 界面（外观 / 震动反馈）· 数据（存储 / 下载管理）· 其他（翻译 / 账号 / 关于 / 使用教程）。</li>
+      <li><b>图标</b>：每行左侧补一个 14dp 线性图标（现在只有远程主机有）。</li>
+      <li><b>「震动反馈」独立成页</b>：原在外观页底部 8 个开关，挪出来当「界面」组第二个入口，副标题显示当前「开 · 中」。</li>
+      <li>所有子页本身不变，只是入口重新归组。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============================================================ 8 -->
+<h2 id="s8"><span class="no">08</span>外观页（减负） + 震动反馈页（新）</h2>
+<p class="lead">V28 之后外观页有 17 个开关（屏幕 3 + 字号 2 + 动效 4 + 震动 8），滚两屏。改后外观页回到 9 项；震动 8 项单独成页。</p>
+
+<div class="cmp narrow">
+  <div>
+    <div class="cap new"><b>改后</b>外观页（9 项）</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop"><span class="icb"><svg><use href="#i-back"/></svg></span><div class="wt"><div class="t">外观</div><div class="s">屏幕 · 配色 · 字体 · 动画</div></div><span style="width:calc(20*var(--u))"></span></div>
+      <div class="scrollarea">
+        <div class="sgroup" style="margin-top:0">屏幕</div>
+        <div class="stile"><span class="tt">屏幕形状</span><span class="tv">自动</span></div>
+        <div class="stile"><span class="tt">配色</span><span class="tv">雾蓝</span></div>
+        <div class="stile"><span class="tt">深色印次</span><span class="tv">开</span></div>
+        <div class="sgroup">字号与尺寸</div>
+        <div class="stile"><span class="tt">字体大小</span><span class="tv">1.00x</span></div>
+        <div class="stile"><span class="tt">元素尺寸</span><span class="tv">1.00x</span></div>
+        <div class="sgroup">动效与输出</div>
+        <div class="stile"><span class="tt">界面动画</span><span class="tv">关</span></div>
+        <div class="stile"><span class="tt">流式输出</span><span class="tv">开</span></div>
+        <div class="stile"><span class="tt">显示会话图片</span><span class="tv">关</span></div>
+        <div class="stile"><span class="tt">图片默认展开</span><span class="tv">折叠</span></div>
+      </div>
+    </div></div>
+  </div>
+  <div>
+    <div class="cap new"><b>改后</b>震动反馈页（8 项）</div>
+    <div class="watch"><div class="scr">
+      <div class="wtop"><span class="icb"><svg><use href="#i-back"/></svg></span><div class="wt"><div class="t">震动反馈</div><div class="s">开 · 强度 中</div></div><span style="width:calc(20*var(--u))"></span></div>
+      <div class="scrollarea">
+        <div class="stile acc"><svg class="si"><use href="#i-vib"/></svg><span class="tt">震动反馈</span><span class="tv">开</span></div>
+        <div class="stile"><svg class="si"><use href="#i-tune"/></svg><span class="tt">震动强度</span><span class="tv">中</span></div>
+        <div class="sgroup">事件</div>
+        <div class="stile"><span class="tt">震动 · 输出</span><span class="tv">开</span></div>
+        <div class="stile"><span class="tt">震动 · 思考</span><span class="tv">开</span></div>
+        <div class="stile"><span class="tt">震动 · 工具成功</span><span class="tv">开</span></div>
+        <div class="stile"><span class="tt">震动 · 工具失败</span><span class="tv">开</span></div>
+        <div class="stile"><span class="tt">震动 · AI 提问待回答</span><span class="tv">开</span></div>
+        <div class="stile"><span class="tt">震动 · 工具审批请求</span><span class="tv">开</span></div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ============================================================ 9 -->
+<h2 id="s9"><span class="no">09</span>导航结构：现状 → 改后</h2>
+<p class="lead">主干不变（登录 → 主机列表 → 会话列表 → 会话 → 子页，返回栈导航），只改入口位置与设置层级。</p>
+<div class="tree">
+  <div class="tbox"><h4>现状 · V28</h4><pre>登录页
+  └ 主机列表
+      └ 会话列表（顶栏：← · 标题 · ＋ · ⋮）
+          │   ⋮ = 刷新 / 设置 / 已归档
+          ├ 会话页（顶栏：← · 标题 · 键盘 · ⋮）
+          │   ⋮ = 重命名/置顶/归档/模型/工作区文件/
+          │       权限预设/一键指令/中断本轮/拉到最新
+          ├ 新建会话
+          ├ 设置首页（10 个平铺入口）
+          │   ├ 远程主机 / 外观(17 项) / 翻译 /
+          │   ├ 连接与网络 / 存储 / 下载管理 /
+          │   └ 添加电脑 / 账号 / 关于 / 使用教程
+          └ 已归档</pre></div>
+  <div class="tbox new"><h4>改后 · 方案</h4><pre>登录页
+  └ 主机列表
+      └ 会话列表（顶栏：← · 标题 · ⋮）
+          │   ⋮ = 刷新 / 设置 / 已归档
+          │   底部胶囊：[＋ 新建会话]
+          ├ 会话页（顶栏：← · 标题 · ◔42% · ⋮）
+          │   底部胶囊：[说点什么…] 或 [插话][中断]
+          │   ⋮ → 操作面板（3 组 9 项，带当前值）
+          ├ 新建会话
+          ├ 设置首页（当前主机卡 + 4 组）
+          │   ├ 连接：连接与网络 / 添加电脑
+          │   ├ 界面：外观(9 项) / 震动反馈(8 项)
+          │   ├ 数据：存储 / 下载管理
+          │   └ 其他：翻译 / 账号 / 关于 / 使用教程
+          └ 已归档</pre></div>
+</div>
+
+<!-- ============================================================ 10 -->
+<h2 id="s10"><span class="no">10</span>视觉规范（全部取自现有主题）</h2>
+<p class="lead">不新增颜色、不引第三方包。下面的色值都是 <span class="tag">theme/palette.dart</span> 深色雾蓝的现有 token。</p>
+
+<h3>色板（深色 · 雾蓝）</h3>
+<div class="swatches">
+  <div class="sw"><div class="c" style="background:linear-gradient(180deg,#1d222c,#1b1c23)"></div><div class="l"><b>页面渐变</b><span>nightTop → nightBottom</span></div></div>
+  <div class="sw"><div class="c" style="background:#2d323c"></div><div class="l"><b>卡片底</b><span>nightHigh #2D323C</span></div></div>
+  <div class="sw"><div class="c" style="background:#343841"></div><div class="l"><b>发丝描边</b><span>ruleDark #343841</span></div></div>
+  <div class="sw"><div class="c" style="background:#e6e9f0"></div><div class="l"><b>主文字</b><span>paper #E6E9F0</span></div></div>
+  <div class="sw"><div class="c" style="background:#9a9ea9"></div><div class="l"><b>三级文字</b><span>paperFaint #9A9EA9</span></div></div>
+  <div class="sw"><div class="c" style="background:#656971"></div><div class="l"><b>禁用 / 装饰</b><span>paperGhost #656971</span></div></div>
+  <div class="sw"><div class="c" style="background:#97b1f0"></div><div class="l"><b>强调色</b><span>mist.seedDark #97B1F0</span></div></div>
+  <div class="sw"><div class="c" style="background:#2e3c5f"></div><div class="l"><b>强调容器（选中底）</b><span>mist.containerDark #2E3C5F</span></div></div>
+  <div class="sw"><div class="c" style="background:#293144"></div><div class="l"><b>用户气泡</b><span>mist.bubbleDark #293144</span></div></div>
+  <div class="sw"><div class="c" style="background:#e69089"></div><div class="l"><b>危险 / 待批</b><span>dangerLift #E69089</span></div></div>
+  <div class="sw"><div class="c" style="background:#14171e"></div><div class="l"><b>代码井底</b><span>codeWellDark #14171E</span></div></div>
+  <div class="sw"><div class="c" style="background:#beaede"></div><div class="l"><b>暮紫（规划语义）</b><span>duskLift #BEAEDE</span></div></div>
+</div>
+
+<h3>字阶 / 圆角 / 间距</h3>
+<table class="spec">
+  <tr><th>用途</th><th>圆屏</th><th>方屏</th><th>说明</th></tr>
+  <tr><td>页标题</td><td><code>14 w600</code></td><td><code>16 w600</code></td><td>不变</td></tr>
+  <tr><td>页副标题</td><td><code>10.5</code></td><td><code>10.5</code></td><td>textTertiary</td></tr>
+  <tr><td>卡片标题</td><td><code>11.5 w500</code></td><td><code>12.5</code></td><td>选中项 w600</td></tr>
+  <tr><td>卡片副标题</td><td><code>9</code></td><td><code>10</code></td><td>textTertiary</td></tr>
+  <tr><td>正文 / 气泡</td><td><code>10</code></td><td><code>11</code></td><td>行高 1.4</td></tr>
+  <tr><td>徽标</td><td><code>8</code></td><td><code>8.5</code></td><td>新增，圆角 999</td></tr>
+  <tr><td>卡片圆角</td><td><code>18</code></td><td><code>12</code></td><td>不变；新增状态条在左侧 3dp</td></tr>
+  <tr><td>底部胶囊</td><td colspan="2"><code>高 30 · 圆角 999</code></td><td>新增，在安全区内距底 4dp</td></tr>
+  <tr><td>列表间距</td><td colspan="2"><code>卡片间 5 · 分组间 10</code></td><td>现状卡片间 5，分组标题上下各留 4</td></tr>
+  <tr><td>强调色</td><td colspan="2">≤ 5% 面积</td><td>只用于：主按钮、选中态、运行中状态条、进度环</td></tr>
+</table>
+
+<div class="note"><b>不改的部分：</b>雾蓝玻璃主题与 6 套配色 · 深浅两套印次 · 圆/方屏自适应 · 页面过渡（界面动画开关）· 所有现有功能入口与文案 · 消息气泡/思维链/翻译/复制 · 审批卡 / 提问卡 · 键盘与 IME 逻辑 · 所有 V24–V28 修过的行为。</div>
+
+<!-- ============================================================ 11 -->
+<h2 id="s11"><span class="no">11</span>待你确认</h2>
+<div class="q">
+  <div class="qi"><h4>Q1 · 会话页主操作沉底</h4><p>发消息从顶栏键盘图标改成底部胶囊「说点什么…」，顶栏只留 ⋮；运行中底部变「插话 / 中断」两胶囊。</p><div class="opt">推荐 <b>A</b>：按稿做　·　<b>B</b>：只加底部胶囊，顶栏键盘图标保留　·　<b>C</b>：不加底部胶囊</div></div>
+  <div class="qi"><h4>Q2 · 「更多」改操作面板</h4><p>右上纯文字弹窗 → 底部弹层（3 组 9 项、图标、当前值、危险色）。</p><div class="opt">推荐 <b>A</b>：按稿做　·　<b>B</b>：保持现在的 PopupMenu</div></div>
+  <div class="qi"><h4>Q3 · 设置分组 + 震动独立成页</h4><p>设置首页「当前主机卡 + 4 组」；外观页去掉震动区（回到 9 项），震动反馈 8 项独立成页。</p><div class="opt">推荐 <b>A</b>：按稿做　·　<b>B</b>：只分组不拆页　·　<b>C</b>：设置首页不动</div></div>
+  <div class="qi"><h4>Q4 · 视觉细节</h4><p>列表卡片左侧状态条 + 右侧徽标、选中项强调色底+描边、分组标题细分隔线、上下文小环。</p><div class="opt">推荐 <b>A</b>：全按稿做　·　<b>B</b>：只做状态条/徽标　·　<b>C</b>：视觉不动</div></div>
+</div>
+
+<h2 id="s12"><span class="no">12</span>方表预览（方形屏）</h2>
+<p class="lead">同一套设计放到方形屏：去掉圆屏的 15.5% 侧留白，卡片满宽铺开；字号、间距、配色 token 与圆屏同源（方屏只多出横向空间）。</p>
+<div class="sqgrid">
+  <div><div class="cap new"><b>方屏</b>会话列表</div>
+  <div class="watch sq"><div class="scr sq">
+      <div class="wtop">
+        <span class="icb"><svg><use href="#i-back"></use></svg></span>
+        <div class="wt"><div class="t">我的电脑</div><div class="s"><span class="dot"></span>已连接 · relay</div></div>
+        <div class="wtr"><span class="icb"><svg><use href="#i-more"></use></svg></span></div>
+      </div>
+      <div class="list">
+        <div class="tile2 run"><div class="tx"><div class="tt">模型不刷新</div><div class="ts">2 分钟前</div></div><span class="badge acc">运行中</span></div>
+        <div class="tile2 pin"><div class="tx"><div class="tt">手表端 UI 重构方案</div><div class="ts">1 小时前 · 置顶</div></div></div>
+        <div class="tile2 warn"><div class="tx"><div class="tt">翻译失败排查</div><div class="ts">3 小时前</div></div><span class="badge dan">1 待批</span></div>
+      </div>
+      <div class="pill acc"><svg><use href="#i-plus"></use></svg>新建会话</div>
+    </div></div></div>
+  <div><div class="cap new"><b>方屏</b>会话页</div>
+  <div class="watch sq"><div class="scr sq">
+      <div class="wtop">
+        <span class="icb"><svg><use href="#i-back"></use></svg></span>
+        <div class="wt"><div class="t">模型不刷新</div><div class="s">空闲 · v4.1-flash</div></div>
+        <div class="wtr"><span class="ringwrap"><span class="ring"></span>42%</span><span class="icb"><svg><use href="#i-more"></use></svg></span></div>
+      </div>
+      <div class="chat">
+        <div class="msg me"><div class="who">你</div><div class="bub me">模型切完，标题下还是旧模型</div></div>
+        <div class="msg">
+          <div class="who">DSH</div>
+          <div class="reason"><svg><use href="#i-think"></use></svg>深度思考<span class="grow">312 字 · 点开</span><svg style="width:calc(12*var(--u));height:calc(12*var(--u))"><use href="#i-chev"></use></svg></div>
+          <div class="bub ai">切换后没刷新投影，已补上。</div>
+          <div class="copy"><svg><use href="#i-copy"></use></svg>复制</div>
+        </div>
+      </div>
+      <div class="pill ghost"><span class="icb"><svg><use href="#i-kb"></use></svg></span>说点什么…</div>
+    </div></div></div>
+  <div><div class="cap new"><b>方屏</b>会话页 · 运行中</div>
+  <div class="watch sq"><div class="scr sq">
+      <div class="wtop">
+        <span class="icb"><svg><use href="#i-back"></use></svg></span>
+        <div class="wt"><div class="t">模型不刷新</div><div class="s">运行中 · v4.1-flash</div></div>
+        <div class="wtr"><span class="ringwrap"><span class="ring"></span>42%</span><span class="icb"><svg><use href="#i-more"></use></svg></span></div>
+      </div>
+      <div class="chat">
+        <div class="msg"><div class="who">工具</div><div class="bub ai">read_file · 完成</div></div>
+        <div class="msg">
+          <div class="who">DSH</div>
+          <div class="reason"><svg><use href="#i-think"></use></svg>深度思考<span class="grow">生成中…</span><svg style="width:calc(12*var(--u));height:calc(12*var(--u))"><use href="#i-chev"></use></svg></div>
+          <div class="bub ai">先看 session_page 的代码…</div>
+        </div>
+      </div>
+      <div class="row2"><div class="pill ghost" style="justify-content:center"><span class="icb"><svg><use href="#i-kb"></use></svg></span>插话</div><div class="pill dan" style="margin-top:calc(6*var(--u))"><svg><use href="#i-stop"></use></svg>中断</div></div>
+    </div></div></div>
+  <div><div class="cap new"><b>方屏</b>输入页</div>
+  <div class="watch sq"><div class="scr sq">
+      <div class="wtop" style="align-items:center;margin-bottom:calc(4*var(--u))">
+        <span class="ptitle">发消息</span><span class="icb"><svg><use href="#i-close"></use></svg></span>
+      </div>
+      <div class="editor">帮我看看 session_page 的 _openModelPage 为什么切换后不刷新<span class="caret"></span></div>
+      <div class="chips"><span class="chip">截图.png ×</span></div>
+      <div class="seg"><span class="on">立即发送</span><span>插话</span><span>本轮后</span></div>
+      <div class="footrow"><span class="btn-round ghost"><svg><use href="#i-img"></use></svg></span><span class="btn-round ghost"><svg><use href="#i-file"></use></svg></span><span class="sp" style="flex:1"></span><span class="btn-round"><svg><use href="#i-send"></use></svg></span></div>
+    </div></div></div>
+  <div><div class="cap new"><b>方屏</b>模型页</div>
+  <div class="watch sq"><div class="scr sq">
+      <div class="wtop"><span class="icb"><svg><use href="#i-back"></use></svg></span><div class="wt"><div class="t">模型</div><div class="s">当前 v4.1-flash · high</div></div><span style="width:calc(20*var(--u))"></span></div>
+      <div style="flex:1;margin-top:calc(4*var(--u))">
+        <div class="mgroup">DeepSeek</div>
+        <div class="mtile on"><svg><use href="#i-check"></use></svg><div class="tx"><div class="tt">V4.1 Flash</div><div class="ts">3 档思考</div></div><span class="cur">当前</span></div>
+        <div class="mtile"><div class="tx"><div class="tt">V4.1</div><div class="ts">3 档思考</div></div><svg><use href="#i-chev"></use></svg></div>
+      </div>
+    </div></div></div>
+  <div><div class="cap new"><b>方屏</b>设置首页</div>
+  <div class="watch sq"><div class="scr sq">
+      <div class="wtop"><span class="icb"><svg><use href="#i-back"></use></svg></span><div class="wt"><div class="t">设置</div><div class="s">仅保留远程主机</div></div><span style="width:calc(20*var(--u))"></span></div>
+      <div class="scrollarea">
+        <div class="hostcard"><span class="hico"><svg><use href="#i-pc"></use></svg></span><div class="grow"><div class="tt">我的电脑</div><div class="ts"><span class="dot"></span>已连接 · relay</div></div><svg class="cv"><use href="#i-chev"></use></svg></div>
+        <div class="sgroup">连接</div>
+        <div class="stile"><svg class="si"><use href="#i-wifi"></use></svg><span class="tt">连接与网络</span><span class="tv">relay</span><svg class="cv"><use href="#i-chev"></use></svg></div>
+        <div class="stile"><svg class="si"><use href="#i-qr"></use></svg><span class="tt">添加电脑</span><span class="tv">配对</span><svg class="cv"><use href="#i-chev"></use></svg></div>
+        <div class="sgroup">界面</div>
+        <div class="stile"><svg class="si"><use href="#i-palette"></use></svg><span class="tt">外观</span><span class="tv">雾蓝</span><svg class="cv"><use href="#i-chev"></use></svg></div>
+        <div class="stile"><svg class="si"><use href="#i-vib"></use></svg><span class="tt">震动反馈</span><span class="tv">开 · 中</span><svg class="cv"><use href="#i-chev"></use></svg></div>
+        <div class="sgroup">数据</div>
+        <div class="stile"><svg class="si"><use href="#i-db"></use></svg><span class="tt">存储</span><svg class="cv"><use href="#i-chev"></use></svg></div>
+        <div class="stile"><svg class="si"><use href="#i-dl"></use></svg><span class="tt">下载管理</span><svg class="cv"><use href="#i-chev"></use></svg></div>
+        <div class="sgroup">其他</div>
+        <div class="stile"><svg class="si"><use href="#i-swap"></use></svg><span class="tt">翻译</span><span class="tv">本机</span><svg class="cv"><use href="#i-chev"></use></svg></div>
+      </div>
+    </div></div></div>
+</div>
+
+<div class="foot">本文件是静态 HTML 参考稿，仅示意布局与配色；未修改任何 Flutter 代码。确认后我按稿改 <span class="tag">wear_remote/lib</span> 并出 V29 包。</div>
+
+</div>
+</body>
+</html>

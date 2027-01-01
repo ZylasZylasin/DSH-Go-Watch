@@ -1,0 +1,36 @@
+name: wear_remote
+description: "DSH Go Watch —— DSH（DeepSeek Harness）的 Wear OS 手表远程客户端（普通版）。作者 ZylasZylasin · https://zzoppi.top"
+publish_to: 'none'
+version: 0.0.27+27
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # 仓库内的纯 Dart 远程主机协议层（Noise IK + Relay/WebRTC + DshClient）
+  dsh_remote:
+    path: ../upstream/packages/dsh_remote
+
+  flutter_secure_storage: ^11.2.0
+  qr_flutter: ^4.1.0
+  shared_preferences: ^2.5.6
+  # 直连（LAN / P2P / TURN）用；关掉直连时不初始化，纯 Relay 也能用
+  flutter_webrtc: ^1.7.0
+  # 手表上直接跳浏览器完成登录（不依赖手机扫码）
+  url_launcher: ^6.3.3
+  # 发消息时挑图片 / 文件
+  file_selector: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    # 局域网网页里离线解二维码用（jsQR，MIT）
+    - assets/jsqr.js

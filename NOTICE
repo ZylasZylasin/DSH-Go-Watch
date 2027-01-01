@@ -1,0 +1,44 @@
+DSH Go Watch（含 DSH Go Watch NEXT 分支）
+==========================================
+
+作者 / 维护者：ZylasZylasin
+GitHub：https://github.com/ZylasZylasin
+网站：https://zzoppi.top
+邮箱：zylas.zzoppi@outlook.com
+仓库：https://github.com/ZylasZylasin/DSH-Go-Watch
+
+Copyright (C) 2026 ZylasZylasin
+
+许可
+----
+本项目整体以 GNU Affero General Public License v3.0（AGPL-3.0）发布。
+许可证全文见同目录 LICENSE 文件。
+
+上游来源与版权声明
+------------------
+- 上游仓库：https://github.com/ccch1mneyyy/dsh-Go （AGPL-3.0，v1.9.1）
+  本作品是其 Wear OS 手表版衍生作品，只保留远程主机功能，并做了界面与交互重写。
+- upstream/packages/dsh_remote/  协议实现源自 https://github.com/liguobao/ds-harness-remote（MIT）
+- upstream/packages/dsh_client/  DSH Web / 远程 API 客户端
+- wear_remote*/lib/theme/*.dart 复制自上游 app/lib/themes/（版权归 CikeSeven，MIT）
+- wear_remote*/assets/jsqr.js   jsQR 1.4.0（Apache-2.0）
+- Flutter 依赖（flutter_webrtc、flutter_secure_storage、qr_flutter、shared_preferences、
+  url_launcher、file_selector、sqlite3 等）各自许可随 pub 包分发。
+
+两个变体
+--------
+- DSH Go Watch（普通版，包名 ai.dshgo.wear_remote）—— 主线，最后版本 V0.0.24
+- DSH Go Watch NEXT（分支，包名 ai.dshgo.wear_remote.next）—— 新界面，版本号带 -next.N 后缀
+
+版本号与源码
+------------
+- 版本号规则见 文档/版本号规则.md；更新记录见 CHANGELOG.md。
+- 每个版本的源码包（zip）与安装包在 发布/ 下，可按版本取用。
+- 源码获取（AGPL-3.0 第 13 条）：随每个版本发布的完整源码 zip 即对应源码。
+
+我们做的修改（概要，详见各版本 CHANGELOG）
+--------------------------------------------
+1. 新增 wear_remote/（普通版）与 wear_remote_next/（NEXT 分支）两个 Flutter 工程（全部应用代码）。
+2. upstream/packages/dsh_client、dsh_remote：上传进度回调、WebRTC 候选过滤等修改。
+3. wear_remote*/lib/theme/accent.dart：移除 l10n 依赖并内置中文标签。
+4. 2026-12-15 起至 2027-01-01：见 CHANGELOG.md。

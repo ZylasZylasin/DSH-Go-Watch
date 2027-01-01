@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keepalive_accessibility_desc">后台保活使用：保持与电脑的连接，不读取屏幕内容。</string>
+</resources>

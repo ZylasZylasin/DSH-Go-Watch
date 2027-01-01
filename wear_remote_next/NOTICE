@@ -1,0 +1,61 @@
+DSH Go Watch (wear_remote)
+==========================
+
+本作品是 [ccch1mneyyy/dsh-Go](https://github.com/ccch1mneyyy/dsh-Go)（版本 v1.9.1，AGPL-3.0）的衍生作品：
+只面向 Wear OS 手表，仅保留远程主机功能，并做了界面与交互重写。
+
+许可证
+------
+本项目整体以 GNU Affero General Public License v3.0（AGPL-3.0）发布。
+完整许可证全文见同目录 LICENSE 文件（或源码包内 LICENSE）。
+
+上游来源与版权声明
+------------------
+- 上游仓库：https://github.com/ccch1mneyyy/dsh-Go  （AGPL-3.0）
+- 复用并随源码包分发的上游文件夹：
+    upstream/packages/dsh_remote/   （协议实现源自 https://github.com/liguobao/ds-harness-remote，MIT）
+    upstream/packages/dsh_client/   （DSH Web/远程 API 客户端）
+- wear_remote/lib/theme/*.dart 复制自上游 app/lib/themes/：
+    oklch.dart, palette.dart, surfaces.dart, semantic_colors.dart, theme_pack.dart, accent.dart
+    文件头保留原作者 SPDX 版权声明：Copyright (C) 2026 CikeSeven，MIT。
+- wear_remote/assets/jsqr.js：jsQR 1.4.0，Apache-2.0（第三方二维码解码器，原样内嵌）。
+- Flutter 依赖：flutter_webrtc、flutter_secure_storage、qr_flutter、shared_preferences、
+  url_launcher、file_selector、sqlite3 等，各自许可证随 pub 包分发（可在构建时由
+  Flutter 生成的 NOTICES 中查看）。
+
+我们的修改（2026-12-14 ~ 2026-12-15）
+------------------------------------
+1. 新增独立的 Wear OS 应用 wear_remote/（Flutter 工程，包名 ai.dshgo.wear_remote）：
+    - 圆/方屏自适应、雾蓝玻璃主题、远程主机连接/会话/审批/提问/模型与权限/翻译/工作区文件/崩溃自诊断等
+    - 新增文件：wear_remote/lib/**（除 theme/ 外均为本次新写）、wear_remote/android/**、README-WATCH.md 等
+2. upstream/packages/dsh_client/lib/src/workspace_upload.dart
+    为 WorkspaceUploadCarrier.uploadWorkspaceFile 增加可选参数 onProgress(sent,total)。
+3. upstream/packages/dsh_client/lib/src/session_api.dart
+    DshClient.uploadWorkspaceFile 增加 onProgress 可选参数并转发。
+4. upstream/packages/dsh_remote/lib/src/carrier/tunnel_carrier.dart
+    实现 uploadWorkspaceFile 的 onProgress，每块确认后回调。
+4b. upstream/packages/dsh_remote/lib/src/transport/webrtc_transport.dart
+    候选过滤：丢弃 loopback（127.x / ::1）候选；TURN-only 阶段只保留 relay 候选，
+    对 offer/answer SDP 与 signal.ice 做同样过滤（避免 TURN CreatePermission 403）。
+5. wear_remote/lib/theme/accent.dart
+    去掉上游本地化依赖（l10n），改为内置中文标签；AppLocale 固定 'zh'。
+6. 其余 theme 文件原样复制，未改内容。
+7. 未包含在上游完整仓库中的部分：测试、fixtures、tool、bin、app/ 其它模块等（本衍生应用不需要）。
+
+源码获取（AGPL-3.0 第 13 条）
+---------------------------
+网络用户可通过本项目交付的完整源码包（zip）获取对应源代码，其中包含：
+  wear_remote/            本次新写与修改的全部应用源码
+  upstream/packages/      上游协议层源码（含上述修改）
+  LICENSE, NOTICE         许可证与声明
+  README.md               构建、安装、功能说明
+上游原始仓库：https://github.com/ccch1mneyyy/dsh-Go （tag v1.9.1）
+本衍生作品的修改日期：2026-12-15。
+
+作者 / 维护者
+=============
+ZylasZylasin
+GitHub: https://github.com/ZylasZylasin
+网站:   https://zzoppi.top
+邮箱:   zylas.zzoppi@outlook.com
+仓库:   https://github.com/ZylasZylasin/DSH-Go-Watch
